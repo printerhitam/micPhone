@@ -16,10 +16,6 @@ jobs:
     name: Build Android APK
     runs-on: ubuntu-latest
 
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-
     steps:
       # 1. Checkout project
       - name: Checkout repository
@@ -27,36 +23,30 @@ jobs:
         with:
           submodules: recursive
 
-      # 2. Setup JDK 17
+      # 2. Setup Java 17
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      # 3. Verify Android SDK
-      - name: Verify Android SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          which sdkmanager
-          sdkmanager --version
+      # 3. Setup Android SDK
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          accept-android-sdk-licenses: true
 
-      # 4. Accept SDK licenses
-      - name: Accept Android licenses
-        run: |
-          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses || true
-
-      # 5. Install Android SDK components
+      # 4. Install required SDK components
       - name: Install Android SDK, NDK and CMake
         run: |
-          sdkmanager --sdk_root="$ANDROID_HOME" --install \
-            "platform-tools" \
+          sdkmanager --install \
             "platforms;android-34" \
             "build-tools;34.0.0" \
             "ndk;26.1.10909125" \
             "cmake;3.22.1"
 
-      # 6. Download Oboe source
+      # 5. Checkout Oboe
       - name: Checkout Oboe
         uses: actions/checkout@v5
         with:
@@ -64,27 +54,24 @@ jobs:
           ref: 86165b8249bc22b9ef70b69e20323244b6f08d88
           path: .deps/oboe
 
-      # 7. Configure Oboe
+      # 6. Configure Oboe
       - name: Configure Oboe
         run: |
           echo "OBOE_SRC_DIR=$GITHUB_WORKSPACE/.deps/oboe" >> "$GITHUB_ENV"
 
-      # 8. Enable Gradle wrapper
-      - name: Grant execute permission
-        run: chmod +x gradlew
-
-      # 9. Setup Gradle cache
+      # 7. Setup Gradle
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # 10. Build APK
+      # 8. Build APK
       - name: Build Debug APK
         run: |
+          chmod +x gradlew
           ./gradlew --no-daemon \
             :app:assembleDebug \
             --stacktrace
 
-      # 11. Upload APK
+      # 9. Upload APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
