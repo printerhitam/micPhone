@@ -16,66 +16,75 @@ jobs:
     name: Build Android APK
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       # 1. Checkout project
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           submodules: recursive
 
-      # 2. Setup Java 17
+      # 2. Setup JDK 17
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      # 3. Setup Android SDK
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # 3. Verify Android SDK
+      - name: Verify Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          which sdkmanager
+          sdkmanager --version
 
-      # 4. Install required Android SDK components
+      # 4. Accept SDK licenses
+      - name: Accept Android licenses
+        run: |
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses || true
+
+      # 5. Install Android SDK components
       - name: Install Android SDK, NDK and CMake
         run: |
-          sdkmanager --install \
+          sdkmanager --sdk_root="$ANDROID_HOME" --install \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0" \
             "ndk;26.1.10909125" \
             "cmake;3.22.1"
 
-      # 5. Accept Android SDK licenses
-      - name: Accept Android licenses
-        run: yes | sdkmanager --licenses || true
-
-      # 6. Download exact Oboe version used by the project
+      # 6. Download Oboe source
       - name: Checkout Oboe
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: google/oboe
           ref: 86165b8249bc22b9ef70b69e20323244b6f08d88
           path: .deps/oboe
 
-      - name: Configure Oboe environment
+      # 7. Configure Oboe
+      - name: Configure Oboe
         run: |
-          echo "OBOE_SRC_DIR=$GITHUB_WORKSPACE/.deps/oboe" >> $GITHUB_ENV
+          echo "OBOE_SRC_DIR=$GITHUB_WORKSPACE/.deps/oboe" >> "$GITHUB_ENV"
 
-      # 7. Enable Gradle wrapper
+      # 8. Enable Gradle wrapper
       - name: Grant execute permission
         run: chmod +x gradlew
 
-      # 8. Setup Gradle cache
+      # 9. Setup Gradle cache
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # 9. Build Debug APK
+      # 10. Build APK
       - name: Build Debug APK
         run: |
           ./gradlew --no-daemon \
             :app:assembleDebug \
             --stacktrace
 
-      # 10. Upload APK artifact
+      # 11. Upload APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
