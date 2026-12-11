@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Checkout project
+      # 1. Checkout micPhone repository
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
@@ -37,8 +37,8 @@ jobs:
           packages: 'platform-tools'
           accept-android-sdk-licenses: true
 
-      # 4. Install required SDK components
-      - name: Install Android SDK, NDK and CMake
+      # 4. Install Android SDK, NDK and CMake
+      - name: Install Android SDK components
         run: |
           sdkmanager --install \
             "platforms;android-34" \
@@ -46,7 +46,11 @@ jobs:
             "ndk;26.1.10909125" \
             "cmake;3.22.1"
 
-      # 5. Checkout Oboe
+      # 5. Setup Gradle BEFORE downloading Oboe
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # 6. Download Oboe source
       - name: Checkout Oboe
         uses: actions/checkout@v5
         with:
@@ -54,24 +58,23 @@ jobs:
           ref: 86165b8249bc22b9ef70b69e20323244b6f08d88
           path: .deps/oboe
 
-      # 6. Configure Oboe
+      # 7. Configure Oboe environment
       - name: Configure Oboe
         run: |
           echo "OBOE_SRC_DIR=$GITHUB_WORKSPACE/.deps/oboe" >> "$GITHUB_ENV"
 
-      # 7. Setup Gradle
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      # 8. Grant Gradle execute permission
+      - name: Grant execute permission
+        run: chmod +x gradlew
 
-      # 8. Build APK
+      # 9. Build Debug APK
       - name: Build Debug APK
         run: |
-          chmod +x gradlew
           ./gradlew --no-daemon \
             :app:assembleDebug \
             --stacktrace
 
-      # 9. Upload APK
+      # 10. Upload APK artifact
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
